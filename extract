@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+IFS=$'\n\t'
+
+# Extract text from all PDFs in ./input and write .txt files to ./output
+INPUT_DIR="./input"
+OUTPUT_DIR="./output"
+
+# Require pdftotext
+if ! command -v pdftotext >/dev/null 2>&1; then
+    echo "Error: pdftotext is not installed or not in PATH. Install poppler-utils (or xpdf)." >&2
+    exit 1
+fi
+
+mkdir -p -- "$OUTPUT_DIR"
+
+# Enable case-insensitive globbing so .PDF and .pdf are both matched. Use nullglob
+# so the pattern expands to nothing if there are no matches.
+shopt -s nullglob nocaseglob
+files=("$INPUT_DIR"/*.pdf)
+shopt -u nocaseglob
+
+if [ "${#files[@]}" -eq 0 ]; then
+    echo "No PDF files found in $INPUT_DIR"
+    exit 0
+fi
+
+for src in "${files[@]}"; do
+    # skip non-regular files just in case
+    [ -f "$src" ] || continue
+
+    filename="${src##*/}"        # strip directory
+    base="${filename%.*}"       # strip last extension
+    dst="$OUTPUT_DIR/$base.txt"
+
+    printf 'Extracting: %s -> %s\n' "$src" "$dst"
+    # Use UTF-8 encoding for output; overwrite existing files.
+    if pdftotext -enc UTF-8 -- "$src" "$dst"; then
+        :
+    else
+        printf 'Warning: failed to extract %s\n' "$src" >&2
+    fi
+done
+
+exit 0
